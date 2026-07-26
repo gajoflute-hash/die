@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Threshold Roller // d100</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root{
+    --bg: #0a0d0b;
+    --panel: #10150f;
+    --grid: #1d2a1e;
+    --grid-strong: #2c3f2c;
+    --phosphor: #6fffb0;
+    --phosphor-dim: #3a8f66;
+    --fail: #ff6b5b;
+    --fail-dim: #9c463c;
+    --text: #d9ecdf;
+    --text-dim: #6f8579;
+    --amber: #e8c07a;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .unit {
+    width: 100%;
+    max-width: 640px;
+    background:
+      radial-gradient(ellipse at top, rgba(111,255,176,0.04), transparent 60%),
+      var(--panel);
+    border: 1px solid var(--grid-strong);
+    border-radius: 6px;
+    padding: 28px 28px 24px;
+    position: relative;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.4), 0 30px 60px -20px rgba(0,0,0,0.6);
+  }
+
+  .unit::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 6px;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.012) 0px,
+      rgba(255,255,255,0.012) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--grid-strong);
+  }
+
+  .header h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.14em;
+    margin: 0;
+    color: var(--text);
+    text-transform: uppercase;
+  }
+
+  .header .sub {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--phosphor);
+    display: inline-block;
+    margin-right: 6px;
+    box-shadow: 0 0 6px var(--phosphor);
+  }
+
+  .graph-wrap {
+    background: #070a08;
+    border: 1px solid var(--grid-strong);
+    border-radius: 4px;
+    padding: 8px 8px 4px;
+    margin-bottom: 18px;
+  }
+
+  svg { display: block; width: 100%; height: auto; }
+
+  .axis-label {
+    font-size: 9px;
+    fill: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .grid-line-mid { stroke: var(--grid-strong); stroke-width: 1; }
+
+  .curve {
+    fill: none;
+    stroke: var(--phosphor-dim);
+    stroke-width: 1.5;
+  }
+
+  .difficulty-line {
+    stroke: var(--amber);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+    opacity: 0.6;
+  }
+
+  .difficulty-dot {
+    fill: var(--amber);
+    filter: drop-shadow(0 0 4px var(--amber));
+  }
+
+  .roll-line {
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .roll-dot {
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 16px;
+    align-items: center;
+    margin-bottom: 18px;
+  }
+
+  .ctrl-label {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .ctrl-value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 15px;
+    color: var(--amber);
+    text-align: right;
+    min-width: 64px;
+  }
+
+  input[type="range"] {
+    grid-column: 1 / span 2;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 24px;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 2px;
+    background: var(--grid-strong);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -5px;
+    background: var(--amber);
+    border-radius: 2px;
+    box-shadow: 0 0 6px var(--amber);
+  }
+  input[type="range"]::-moz-range-track {
+    height: 2px;
+    background: var(--grid-strong);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    background: var(--amber);
+    border: none;
+    border-radius: 2px;
+    box-shadow: 0 0 6px var(--amber);
+  }
+
+  .readout-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .readout {
+    background: #070a08;
+    border: 1px solid var(--grid-strong);
+    border-radius: 4px;
+    padding: 10px 12px;
+  }
+
+  .readout .k {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .readout .v {
+    font-size: 22px;
+    color: var(--phosphor);
+    letter-spacing: 0.02em;
+  }
+
+  .roll-btn {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(180deg, #16211a, #0d130f);
+    border: 1px solid var(--phosphor-dim);
+    border-radius: 4px;
+    color: var(--phosphor);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .roll-btn:hover {
+    background: linear-gradient(180deg, #1c2c22, #101812);
+    box-shadow: 0 0 14px rgba(111,255,176,0.15);
+  }
+  .roll-btn:active { transform: translateY(1px); }
+
+  .result-banner {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 4px;
+    text-align: center;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: all 0.25s;
+    border: 1px solid transparent;
+  }
+  .result-banner.show { opacity: 1; transform: translateY(0); }
+  .result-banner.success {
+    color: var(--phosphor);
+    background: rgba(111,255,176,0.07);
+    border-color: var(--phosphor-dim);
+  }
+  .result-banner.fail {
+    color: var(--fail);
+    background: rgba(255,107,91,0.07);
+    border-color: var(--fail-dim);
+  }
+
+  .footnote {
+    margin-top: 14px;
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+
+<div class="unit">
+  <div class="header">
+    <h1><span class="status-dot"></span>Threshold Roller</h1>
+    <div class="sub">d100 &nbsp;·&nbsp; sigmoid curve</div>
+  </div>
+
+  <div class="graph-wrap">
+    <svg id="chart" viewBox="0 0 600 240" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+
+  <div class="controls">
+    <div class="ctrl-label">Challenge level</div>
+    <div class="ctrl-value" id="challengeVal">0</div>
+    <input type="range" id="challengeSlider" min="-5" max="5" step="1" value="0">
+
+    <div class="ctrl-label">Skill level</div>
+    <div class="ctrl-value" id="skillVal">0</div>
+    <input type="range" id="skillSlider" min="-5" max="5" step="1" value="0">
+
+    <div class="ctrl-label">Attribute (min 0.1, no cap)</div>
+    <div class="ctrl-value"><input type="number" id="attributeInput" min="0.1" step="0.1" value="0.1" style="width:70px; background:#070a08; border:1px solid var(--grid-strong); color:var(--amber); font-family:'IBM Plex Mono',monospace; font-size:14px; text-align:right; border-radius:3px; padding:2px 4px;"></div>
+
+    <div class="ctrl-label">Net difficulty</div>
+    <div class="ctrl-value" id="netVal">0.0</div>
+
+    <div class="ctrl-label">Steepness</div>
+    <div class="ctrl-value" id="steepVal">0.40</div>
+    <input type="range" id="steepSlider" min="0.05" max="1.5" step="0.01" value="0.4">
+  </div>
+
+  <div class="readout-row">
+    <div class="readout">
+      <div class="k">Success chance</div>
+      <div class="v" id="chanceVal">50%</div>
+    </div>
+    <div class="readout">
+      <div class="k">Roll (d100)</div>
+      <div class="v" id="rollVal">—</div>
+    </div>
+  </div>
+
+  <button class="roll-btn" id="rollBtn">Roll</button>
+
+  <div class="result-banner" id="resultBanner">—</div>
+
+  <div class="footnote">
+    Net difficulty = challenge − skill − (attribute × 0.1). Target = 100 / (1 + e^(−k·net)), midpoint at net 0 → 50% success chance. Result tier = roll ÷ target: &lt;¼ critical failure, &lt;⅓ failure, &lt;½ partial failure, &lt;1 partial success, ≤2 success, ≤3 great success, ≤4 perfect, &gt;4 amazing.
+  </div>
+</div>
+
+<script>
+  let K = 0.4; // steepness — tune this to make the curve gentler or sharper
+  const X_MIN = -10, X_MAX = 10;
+  const svgW = 600, svgH = 240;
+  const padL = 34, padR = 12, padT = 12, padB = 24;
+  const plotW = svgW - padL - padR;
+  const plotH = svgH - padT - padB;
+
+  const svg = document.getElementById('chart');
+  const challengeSlider = document.getElementById('challengeSlider');
+  const skillSlider = document.getElementById('skillSlider');
+  const attributeInput = document.getElementById('attributeInput');
+  const challengeVal = document.getElementById('challengeVal');
+  const skillVal = document.getElementById('skillVal');
+  const netVal = document.getElementById('netVal');
+  const chanceVal = document.getElementById('chanceVal');
+  const rollVal = document.getElementById('rollVal');
+  const rollBtn = document.getElementById('rollBtn');
+  const resultBanner = document.getElementById('resultBanner');
+
+  function computeNet() {
+    const challenge = parseFloat(challengeSlider.value);
+    const skill = parseFloat(skillSlider.value);
+    const attribute = Math.max(0.1, parseFloat(attributeInput.value) || 0.1);
+    return challenge - skill - (attribute * 0.1);
+  }
+
+  function clampX(x) {
+    return Math.min(X_MAX, Math.max(X_MIN, x));
+  }
+
+  function sigmoid(x) {
+    return 100 / (1 + Math.exp(-K * x));
+  }
+
+  function xToPx(x) {
+    return padL + ((x - X_MIN) / (X_MAX - X_MIN)) * plotW;
+  }
+  function yToPx(y) {
+    return padT + (1 - y / 100) * plotH;
+  }
+
+  function buildChart() {
+    const ns = "http://www.w3.org/2000/svg";
+    svg.innerHTML = "";
+
+    // grid lines - vertical
+    for (let x = X_MIN; x <= X_MAX; x += 5) {
+      const px = xToPx(x);
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", px); line.setAttribute("x2", px);
+      line.setAttribute("y1", padT); line.setAttribute("y2", padT + plotH);
+      line.setAttribute("class", x === 0 ? "grid-line-mid" : "grid-line");
+      svg.appendChild(line);
+
+      const label = document.createElementNS(ns, "text");
+      label.setAttribute("x", px);
+      label.setAttribute("y", svgH - 8);
+      label.setAttribute("text-anchor", "middle");
+      label.setAttribute("class", "axis-label");
+      label.textContent = x;
+      svg.appendChild(label);
+    }
+
+    // grid lines - horizontal
+    for (let y = 0; y <= 100; y += 25) {
+      const py = yToPx(y);
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", padL); line.setAttribute("x2", padL + plotW);
+      line.setAttribute("y1", py); line.setAttribute("y2", py);
+      line.setAttribute("class", y === 50 ? "grid-line-mid" : "grid-line");
+      svg.appendChild(line);
+
+      const label = document.createElementNS(ns, "text");
+      label.setAttribute("x", padL - 6);
+      label.setAttribute("y", py + 3);
+      label.setAttribute("text-anchor", "end");
+      label.setAttribute("class", "axis-label");
+      label.textContent = y;
+      svg.appendChild(label);
+    }
+
+    // curve
+    let d = "";
+    for (let x = X_MIN; x <= X_MAX; x += 0.25) {
+      const px = xToPx(x);
+      const py = yToPx(sigmoid(x));
+      d += (x === X_MIN ? "M " : "L ") + px.toFixed(1) + " " + py.toFixed(1) + " ";
+    }
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("id", "curvePath");
+    path.setAttribute("d", d);
+    path.setAttribute("class", "curve");
+    svg.appendChild(path);
+
+    // difficulty marker line (vertical, updated dynamically)
+    const diffLine = document.createElementNS(ns, "line");
+    diffLine.setAttribute("id", "diffLine");
+    diffLine.setAttribute("class", "difficulty-line");
+    diffLine.setAttribute("y1", padT);
+    diffLine.setAttribute("y2", padT + plotH);
+    svg.appendChild(diffLine);
+
+    const diffDot = document.createElementNS(ns, "circle");
+    diffDot.setAttribute("id", "diffDot");
+    diffDot.setAttribute("class", "difficulty-dot");
+    diffDot.setAttribute("r", 4);
+    svg.appendChild(diffDot);
+
+    // roll marker (horizontal line + dot, hidden until first roll)
+    const rollLine = document.createElementNS(ns, "line");
+    rollLine.setAttribute("id", "rollLine");
+    rollLine.setAttribute("class", "roll-line");
+    rollLine.setAttribute("x1", padL);
+    rollLine.setAttribute("x2", padL + plotW);
+    svg.appendChild(rollLine);
+
+    const rollDot = document.createElementNS(ns, "circle");
+    rollDot.setAttribute("id", "rollDot");
+    rollDot.setAttribute("class", "roll-dot");
+    rollDot.setAttribute("r", 5);
+    svg.appendChild(rollDot);
+  }
+
+  function redrawCurve() {
+    let d = "";
+    for (let x = X_MIN; x <= X_MAX; x += 0.25) {
+      const px = xToPx(x);
+      const py = yToPx(sigmoid(x));
+      d += (x === X_MIN ? "M " : "L ") + px.toFixed(1) + " " + py.toFixed(1) + " ";
+    }
+    document.getElementById('curvePath').setAttribute("d", d);
+  }
+
+  function updateDifficultyMarker() {
+    const rawX = computeNet();
+    const x = clampX(rawX);
+    const y = sigmoid(rawX);
+    const px = xToPx(x);
+    const py = yToPx(y);
+
+    document.getElementById('diffLine').setAttribute("x1", px);
+    document.getElementById('diffLine').setAttribute("x2", px);
+    document.getElementById('diffDot').setAttribute("cx", px);
+    document.getElementById('diffDot').setAttribute("cy", py);
+
+    challengeVal.textContent = challengeSlider.value;
+    skillVal.textContent = skillSlider.value;
+    netVal.textContent = rawX.toFixed(2);
+    chanceVal.textContent = (100 - y).toFixed(1) + "%";
+
+    // hide previous roll marker when inputs change
+    document.getElementById('rollLine').style.opacity = 0;
+    document.getElementById('rollDot').style.opacity = 0;
+    resultBanner.classList.remove('show');
+  }
+
+  function classifyRoll(roll, target) {
+    const r = target > 0 ? roll / target : Infinity;
+    if (r < 0.25) return { label: "Critical Failure", color: "#ff3b30" };
+    if (r < 1/3)  return { label: "Failure", color: "#ff6b5b" };
+    if (r < 0.5)  return { label: "Partial Failure", color: "#e8896b" };
+    if (r < 1)    return { label: "Partial Success", color: "#e8c07a" };
+    if (r <= 2)   return { label: "Success", color: "#6fffb0" };
+    if (r <= 3)   return { label: "Great Success", color: "#8dffc4" };
+    if (r <= 4)   return { label: "Perfect", color: "#7ee8ff" };
+    return { label: "Amazing", color: "#fff6cf" };
+  }
+
+  function doRoll() {
+    const rawX = computeNet();
+    const threshold = sigmoid(rawX);
+    const finalRoll = Math.floor(Math.random() * 100) + 1;
+    const tier = classifyRoll(finalRoll, threshold);
+
+    // spin animation
+    let ticks = 0;
+    const maxTicks = 12;
+    rollBtn.disabled = true;
+    const interval = setInterval(() => {
+      rollVal.textContent = Math.floor(Math.random() * 100) + 1;
+      ticks++;
+      if (ticks >= maxTicks) {
+        clearInterval(interval);
+        rollVal.textContent = finalRoll;
+        rollVal.style.color = tier.color;
+        showRollMarker(finalRoll, tier.color);
+        resultBanner.textContent = tier.label + " — rolled " + finalRoll + " vs target " + threshold.toFixed(1);
+        resultBanner.style.color = tier.color;
+        resultBanner.style.borderColor = tier.color;
+        resultBanner.style.background = tier.color + "12";
+        resultBanner.classList.add("show");
+        rollBtn.disabled = false;
+      }
+    }, 45);
+  }
+
+  function showRollMarker(rollValue, color) {
+    const py = yToPx(rollValue);
+    const rollLine = document.getElementById('rollLine');
+    const rollDot = document.getElementById('rollDot');
+    const x = clampX(computeNet());
+    const px = xToPx(x);
+
+    rollLine.setAttribute("y1", py);
+    rollLine.setAttribute("y2", py);
+    rollLine.setAttribute("stroke", color);
+    rollLine.style.opacity = 0.8;
+
+    rollDot.setAttribute("cx", px);
+    rollDot.setAttribute("cy", py);
+    rollDot.setAttribute("fill", color);
+    rollDot.style.opacity = 1;
+  }
+
+  const steepSlider = document.getElementById('steepSlider');
+  const steepVal = document.getElementById('steepVal');
+
+  function updateSteepness() {
+    K = parseFloat(steepSlider.value);
+    steepVal.textContent = K.toFixed(2);
+    redrawCurve();
+    updateDifficultyMarker();
+  }
+
+  challengeSlider.addEventListener('input', updateDifficultyMarker);
+  skillSlider.addEventListener('input', updateDifficultyMarker);
+  attributeInput.addEventListener('input', updateDifficultyMarker);
+  steepSlider.addEventListener('input', updateSteepness);
+  rollBtn.addEventListener('click', doRoll);
+
+  buildChart();
+  updateDifficultyMarker();
+</script>
+
+</body>
+</html>
